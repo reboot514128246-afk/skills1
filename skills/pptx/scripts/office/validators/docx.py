@@ -185,10 +185,15 @@ class DOCXSchemaValidator(BaseSchemaValidator):
 
         try:
             with tempfile.TemporaryDirectory() as temp_dir:
+                temp_dir_path = Path(temp_dir).resolve()
                 with zipfile.ZipFile(original, "r") as zip_ref:
-                    zip_ref.extractall(temp_dir)
+                    for member in zip_ref.infolist():
+                        target_path = (temp_dir_path / member.filename).resolve()
+                        if not target_path.is_relative_to(temp_dir_path):
+                            continue
+                        zip_ref.extract(member, temp_dir_path)
 
-                doc_xml_path = temp_dir + "/word/document.xml"
+                doc_xml_path = str(temp_dir_path / "word" / "document.xml")
                 root = lxml.etree.parse(doc_xml_path).getroot()
 
                 paragraphs = root.findall(f".//{{{self.WORD_2006_NAMESPACE}}}p")

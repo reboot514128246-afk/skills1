@@ -18,7 +18,10 @@ import os
 import socket
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
+
+_SHIM_LOCK = threading.Lock()
 
 
 def get_soffice_env() -> dict:
@@ -38,7 +41,7 @@ def run_soffice(args: list[str], **kwargs) -> subprocess.CompletedProcess:
 
 
 
-_SHIM_SO = Path(tempfile.gettempdir()) / "lo_socket_shim.so"
+_SHIM_SO_PATH: Path | None = None
 
 
 def _needs_shim() -> bool:
@@ -51,18 +54,30 @@ def _needs_shim() -> bool:
 
 
 def _ensure_shim() -> Path:
-    if _SHIM_SO.exists():
-        return _SHIM_SO
+    global _SHIM_SO_PATH
+    with _SHIM_LOCK:
+        if _SHIM_SO_PATH and _SHIM_SO_PATH.exists():
+            return _SHIM_SO_PATH
 
-    src = Path(tempfile.gettempdir()) / "lo_socket_shim.c"
-    src.write_text(_SHIM_SOURCE)
-    subprocess.run(
-        ["gcc", "-shared", "-fPIC", "-o", str(_SHIM_SO), str(src), "-ldl"],
-        check=True,
-        capture_output=True,
-    )
-    src.unlink()
-    return _SHIM_SO
+        fd, src_path = tempfile.mkstemp(suffix=".c", prefix="lo_socket_shim_")
+        src = Path(src_path)
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(_SHIM_SOURCE)
+
+            so_fd, so_path = tempfile.mkstemp(suffix=".so", prefix="lo_socket_shim_")
+            os.close(so_fd)
+            _SHIM_SO_PATH = Path(so_path)
+
+            subprocess.run(
+                ["gcc", "-shared", "-fPIC", "-o", str(_SHIM_SO_PATH), str(src), "-ldl"],
+                check=True,
+                capture_output=True,
+            )
+            return _SHIM_SO_PATH
+        finally:
+            if src.exists():
+                src.unlink()
 
 
 

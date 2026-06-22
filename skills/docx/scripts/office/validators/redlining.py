@@ -60,8 +60,13 @@ class RedliningValidator:
             temp_path = Path(temp_dir)
 
             try:
+                temp_path = temp_path.resolve()
                 with zipfile.ZipFile(self.original_docx, "r") as zip_ref:
-                    zip_ref.extractall(temp_path)
+                    for member in zip_ref.infolist():
+                        target_path = (temp_path / member.filename).resolve()
+                        if not target_path.is_relative_to(temp_path):
+                            continue
+                        zip_ref.extract(member, temp_path)
             except Exception as e:
                 print(f"FAILED - Error unpacking original docx: {e}")
                 return False
