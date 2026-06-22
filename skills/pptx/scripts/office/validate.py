@@ -70,9 +70,14 @@ def main():
 
     if path.is_file() and path.suffix.lower() in [".docx", ".pptx", ".xlsx"]:
         temp_dir = tempfile.mkdtemp()
+        temp_dir_path = Path(temp_dir).resolve()
         with zipfile.ZipFile(path, "r") as zf:
-            zf.extractall(temp_dir)
-        unpacked_dir = Path(temp_dir)
+            for member in zf.infolist():
+                target_path = (temp_dir_path / member.filename).resolve()
+                if not target_path.is_relative_to(temp_dir_path):
+                    continue
+                zf.extract(member, temp_dir_path)
+        unpacked_dir = temp_dir_path
     else:
         assert path.is_dir(), f"Error: {path} is not a directory or Office file"
         unpacked_dir = path

@@ -49,9 +49,15 @@ def unpack(
 
     try:
         output_path.mkdir(parents=True, exist_ok=True)
+        output_path = output_path.resolve()
 
         with zipfile.ZipFile(input_path, "r") as zf:
-            zf.extractall(output_path)
+            for member in zf.infolist():
+                # Prevent Zip Slip / path traversal
+                target_path = (output_path / member.filename).resolve()
+                if not target_path.is_relative_to(output_path):
+                    continue
+                zf.extract(member, output_path)
 
         xml_files = list(output_path.rglob("*.xml")) + list(output_path.rglob("*.rels"))
         for xml_file in xml_files:

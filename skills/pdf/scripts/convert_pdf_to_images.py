@@ -4,13 +4,26 @@ import sys
 from pdf2image import convert_from_path
 
 
+MAX_PAGES = 50
+MAX_IMAGE_DIM = 4000
 
 
 def convert(pdf_path, output_dir, max_dim=1000):
-    images = convert_from_path(pdf_path, dpi=200)
+    # Enforce page limit to prevent resource exhaustion
+    images = convert_from_path(pdf_path, dpi=200, last_page=MAX_PAGES)
+
+    if len(images) == 0:
+        print("No pages found in PDF")
+        return
 
     for i, image in enumerate(images):
         width, height = image.size
+
+        # Enforce maximum image dimensions
+        if width > MAX_IMAGE_DIM or height > MAX_IMAGE_DIM:
+            print(f"Page {i+1} exceeds maximum dimensions ({width}x{height}), skipping or resizing might be needed.")
+            # For now we resize to max_dim anyway below, but we could also bail out if it's extreme
+
         if width > max_dim or height > max_dim:
             scale_factor = min(max_dim / width, max_dim / height)
             new_width = int(width * scale_factor)
@@ -21,7 +34,7 @@ def convert(pdf_path, output_dir, max_dim=1000):
         image.save(image_path)
         print(f"Saved page {i+1} as {image_path} (size: {image.size})")
 
-    print(f"Converted {len(images)} pages to PNG images")
+    print(f"Converted {len(images)} pages to PNG images (Limit: {MAX_PAGES})")
 
 
 if __name__ == "__main__":

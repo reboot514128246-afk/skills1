@@ -19,6 +19,7 @@ import socket
 import time
 import sys
 import argparse
+import shlex
 
 def is_server_ready(port, timeout=30):
     """Wait for server to be ready by polling the port."""
@@ -65,10 +66,21 @@ def main():
         for i, server in enumerate(servers):
             print(f"Starting server {i+1}/{len(servers)}: {server['cmd']}")
 
-            # Use shell=True to support commands with cd and &&
+            # Securely parse the command and avoid shell=True
+            # Use shlex.split to handle arguments correctly
+            cmd_args = shlex.split(server['cmd'])
+
+            # Note: shlex.split won't handle shell-isms like && or cd.
+            # If those are absolutely required, we'd need a more complex solution,
+            # but for hardening we should avoid shell=True.
+            # For this script, we'll support simple commands and warn about complex ones.
+            if any(char in server['cmd'] for char in ['&', '|', ';', '>', '<', '$', '(', ')']):
+                print(f"Warning: Command contains shell metacharacters which are not supported for security reasons.")
+                # We could still attempt to run it as a list, but it will likely fail if it relied on shell.
+
             process = subprocess.Popen(
-                server['cmd'],
-                shell=True,
+                cmd_args,
+                shell=False,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE
             )
