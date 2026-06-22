@@ -9,10 +9,27 @@ from extract_form_field_info import get_field_info
 
 
 def fill_pdf_fields(input_pdf_path: str, fields_json_path: str, output_pdf_path: str):
-    with open(fields_json_path) as f:
-        fields = json.load(f)
+    try:
+        with open(fields_json_path) as f:
+            fields = json.load(f)
+    except (json.JSONDecodeError, OSError) as e:
+        print(f"ERROR: Failed to read fields JSON: {e}")
+        sys.exit(1)
+
+    if not isinstance(fields, list):
+        print("ERROR: Fields JSON must be a list of objects")
+        sys.exit(1)
+
     fields_by_page = {}
-    for field in fields:
+    for i, field in enumerate(fields):
+        if not isinstance(field, dict):
+            print(f"ERROR: Field at index {i} is not an object")
+            sys.exit(1)
+
+        if "field_id" not in field or "page" not in field:
+            print(f"ERROR: Field at index {i} missing required keys 'field_id' or 'page'")
+            sys.exit(1)
+
         if "value" in field:
             field_id = field["field_id"]
             page = field["page"]
@@ -20,7 +37,11 @@ def fill_pdf_fields(input_pdf_path: str, fields_json_path: str, output_pdf_path:
                 fields_by_page[page] = {}
             fields_by_page[page][field_id] = field["value"]
     
-    reader = PdfReader(input_pdf_path)
+    try:
+        reader = PdfReader(input_pdf_path)
+    except Exception as e:
+        print(f"ERROR: Failed to read input PDF: {e}")
+        sys.exit(1)
 
     has_error = False
     field_info = get_field_info(reader)

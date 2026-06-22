@@ -18,8 +18,10 @@ import os
 import socket
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 
+_shim_lock = threading.Lock()
 
 def get_soffice_env() -> dict:
     env = os.environ.copy()
@@ -51,18 +53,26 @@ def _needs_shim() -> bool:
 
 
 def _ensure_shim() -> Path:
-    if _SHIM_SO.exists():
-        return _SHIM_SO
+    with _shim_lock:
+        if _SHIM_SO.exists():
+            return _SHIM_SO
 
-    src = Path(tempfile.gettempdir()) / "lo_socket_shim.c"
-    src.write_text(_SHIM_SOURCE)
-    subprocess.run(
-        ["gcc", "-shared", "-fPIC", "-o", str(_SHIM_SO), str(src), "-ldl"],
-        check=True,
-        capture_output=True,
-    )
-    src.unlink()
-    return _SHIM_SO
+        # Use a more secure way to handle the source file
+        fd, src_path = tempfile.mkstemp(suffix=".c", prefix="lo_shim_")
+        try:
+            with os.fdopen(fd, 'w') as f:
+                f.write(_SHIM_SOURCE)
+
+            subprocess.run(
+                ["gcc", "-shared", "-fPIC", "-o", str(_SHIM_SO), src_path, "-ldl"],
+                check=True,
+                capture_output=True,
+            )
+        finally:
+            if os.path.exists(src_path):
+                os.unlink(src_path)
+
+        return _SHIM_SO
 
 
 

@@ -179,7 +179,11 @@ class GIFBuilder:
         if not self.frames:
             raise ValueError("No frames to save. Add frames with add_frame() first.")
 
-        output_path = Path(output_path)
+        output_path = Path(output_path).resolve()
+        restricted_prefixes = ["/etc", "/var", "/usr", "/bin", "/sbin", "/boot"]
+        for prefix in restricted_prefixes:
+            if str(output_path).startswith(prefix):
+                raise ValueError(f"Cannot save GIF to restricted path: {output_path}")
 
         # Remove duplicate frames to reduce file size
         if remove_duplicates:
