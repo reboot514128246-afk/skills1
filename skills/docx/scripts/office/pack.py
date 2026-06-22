@@ -28,9 +28,18 @@ def pack(
     validate: bool = True,
     infer_author_func=None,
 ) -> tuple[None, str]:
-    input_dir = Path(input_directory)
-    output_path = Path(output_file)
+    input_dir = Path(input_directory).resolve()
+    output_path = Path(output_file).resolve()
     suffix = output_path.suffix.lower()
+
+    # Define allowed base directories for output (e.g., current directory or temp)
+    # For safety, we'll just ensure it's not trying to write to sensitive system paths
+    # or ensure it's within a specific work area if defined.
+    # Here we at least check it's not a restricted path.
+    restricted_prefixes = ["/etc", "/var", "/usr", "/bin", "/sbin", "/boot"]
+    for prefix in restricted_prefixes:
+        if str(output_path).startswith(prefix):
+            return None, f"Error: Cannot pack to restricted path: {output_file}"
 
     if not input_dir.is_dir():
         return None, f"Error: {input_dir} is not a directory"
